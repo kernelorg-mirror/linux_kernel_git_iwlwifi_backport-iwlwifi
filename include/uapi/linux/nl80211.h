@@ -3339,6 +3339,12 @@ enum nl80211_commands {
  * @NL80211_ATTR_ASSOC_PROTECTED_TWT: Enable protected TWT for the association,
  *	requires protected TWT support (flag attribute)
  *
+ * @NL80211_ATTR_ASSOC_EPP_ROBUST_MGMT: Use the corresponding robust
+ *	individually addressed management frames (in place of the non-robust
+ *	ones used without this feature), as negotiated in the RSNXE. Requires
+ *	%NL80211_EXT_FEATURE_EPP_ROBUST_MGMT support and %NL80211_MFP_REQUIRED
+ *	in %NL80211_ATTR_USE_MFP (flag attribute)
+ *
  * @NUM_NL80211_ATTR: total number of nl80211_attrs available
  * @NL80211_ATTR_MAX: highest attribute number currently defined
  * @__NL80211_ATTR_AFTER_LAST: internal use
@@ -3946,6 +3952,8 @@ enum nl80211_attrs {
 
 	NL80211_ATTR_ASSOC_PROTECTED_TWT,
 
+	NL80211_ATTR_ASSOC_EPP_ROBUST_MGMT,
+
 	/* add attributes here, update the policy in nl80211.c */
 
 	__NL80211_ATTR_AFTER_LAST,
@@ -4098,6 +4106,10 @@ enum nl80211_iftype {
  *	previously added station into associated state
  * @NL80211_STA_FLAG_SPP_AMSDU: station supports SPP A-MSDUs
  * @NL80211_STA_FLAG_CIP: station has Control Integrity Protocol (CIP) enabled
+ * @NL80211_STA_FLAG_EPP_ROBUST_MGMT: station uses the corresponding robust
+ *	individually addressed management frames (in place of the non-robust
+ *	ones used without this feature), as negotiated in the RSNXE. Requires
+ *	%NL80211_EXT_FEATURE_EPP_ROBUST_MGMT support and %NL80211_STA_FLAG_MFP.
  * @NL80211_STA_FLAG_MAX: highest station flag number currently defined
  * @__NL80211_STA_FLAG_AFTER_LAST: internal use
  */
@@ -4112,6 +4124,7 @@ enum nl80211_sta_flags {
 	NL80211_STA_FLAG_ASSOCIATED,
 	NL80211_STA_FLAG_SPP_AMSDU,
 	NL80211_STA_FLAG_CIP,
+	NL80211_STA_FLAG_EPP_ROBUST_MGMT,
 
 	/* keep last */
 	__NL80211_STA_FLAG_AFTER_LAST,
@@ -7289,6 +7302,12 @@ enum nl80211_feature_flags {
  *
  * @NL80211_EXT_FEATURE_UPDATE_BEACON: Driver supports
  *	%NL80211_CMD_UPDATE_BEACON.
+ * @NL80211_EXT_FEATURE_EPP_ROBUST_MGMT: Driver supports using the
+ *	corresponding robust individually addressed management frames (in place
+ *	of the non-robust ones used without this feature), and this shall be
+ *	advertised in the RSNXE. In non-AP STA mode this is enabled with
+ *	%NL80211_ATTR_ASSOC_EPP_ROBUST_MGMT, in AP mode with
+ *	%NL80211_STA_FLAG_EPP_ROBUST_MGMT.
  *
  * @NUM_NL80211_EXT_FEATURES: number of extended features.
  * @MAX_NL80211_EXT_FEATURES: highest extended feature index.
@@ -7374,6 +7393,7 @@ enum nl80211_ext_feature_index {
 	NL80211_EXT_FEATURE_PROBE_AP,
 	NL80211_EXT_FEATURE_FAST_ROAM_OFFLOAD,
 	NL80211_EXT_FEATURE_UPDATE_BEACON,
+	NL80211_EXT_FEATURE_EPP_ROBUST_MGMT,
 
 	/* add new features before the definition below */
 	NUM_NL80211_EXT_FEATURES,

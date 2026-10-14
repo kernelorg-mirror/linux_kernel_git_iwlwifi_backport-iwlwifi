@@ -1241,6 +1241,7 @@ static const struct nla_policy nl80211_policy[NUM_NL80211_ATTR] = {
 	[NL80211_ATTR_ASSOC_CIP] = { .type = NLA_FLAG },
 	[NL80211_ATTR_CIP_CAPABILITIES] = { .type = NLA_U8 },
 	[NL80211_ATTR_ASSOC_PROTECTED_TWT] = { .type = NLA_FLAG },
+	[NL80211_ATTR_ASSOC_EPP_ROBUST_MGMT] = { .type = NLA_FLAG },
 };
 
 /* policy for the key attributes */
@@ -8067,6 +8068,13 @@ static int parse_station_flags(struct genl_info *info,
 		      BIT(NL80211_STA_FLAG_MFP)))
 				return -EINVAL;
 
+		if (params->sta_flags_mask & BIT(NL80211_STA_FLAG_EPP_ROBUST_MGMT) &&
+		    iftype != NL80211_IFTYPE_AP &&
+		    iftype != NL80211_IFTYPE_P2P_GO &&
+		    iftype != NL80211_IFTYPE_STATION &&
+		    iftype != NL80211_IFTYPE_P2P_CLIENT)
+			return -EINVAL;
+
 		/* WME is always used in NAN */
 		if (iftype == NL80211_IFTYPE_NAN_DATA) {
 			/* but don't let userspace control it */
@@ -9311,7 +9319,7 @@ int cfg80211_check_station_change(struct wiphy *wiphy,
 		return -EINVAL;
 
 	/* When you run into this, adjust the code below for the new flag */
-	BUILD_BUG_ON(NL80211_STA_FLAG_MAX != 9);
+	BUILD_BUG_ON(NL80211_STA_FLAG_MAX != 10);
 
 	switch (statype) {
 	case CFG80211_STA_MESH_PEER_KERNEL:
@@ -9378,6 +9386,11 @@ int cfg80211_check_station_change(struct wiphy *wiphy,
 			return -EINVAL;
 	}
 
+	/* EPP robust mgmt is negotiated at association and can't change after */
+	if (statype != CFG80211_STA_AP_CLIENT_UNASSOC &&
+	    params->sta_flags_mask & BIT(NL80211_STA_FLAG_EPP_ROBUST_MGMT))
+		return -EINVAL;
+
 	if (statype != CFG80211_STA_AP_CLIENT &&
 	    statype != CFG80211_STA_AP_CLIENT_UNASSOC) {
 		if (params->vlan)
@@ -9406,7 +9419,8 @@ int cfg80211_check_station_change(struct wiphy *wiphy,
 				  BIT(NL80211_STA_FLAG_WME) |
 				  BIT(NL80211_STA_FLAG_MFP) |
 				  BIT(NL80211_STA_FLAG_SPP_AMSDU) |
-				  BIT(NL80211_STA_FLAG_CIP)))
+				  BIT(NL80211_STA_FLAG_CIP) |
+				  BIT(NL80211_STA_FLAG_EPP_ROBUST_MGMT)))
 			return -EINVAL;
 
 		/* but authenticated/associated only if driver handles it */
@@ -9795,6 +9809,17 @@ static int nl80211_set_station(struct sk_buff *skb, struct genl_info *info)
 			nla_get_u16(info->attrs[NL80211_ATTR_EML_CAPABILITY]);
 	}
 
+	if (params.sta_flags_set & BIT(NL80211_STA_FLAG_EPP_ROBUST_MGMT) &&
+	    !wiphy_ext_feature_isset(&rdev->wiphy,
+				     NL80211_EXT_FEATURE_EPP_ROBUST_MGMT))
+		return -EINVAL;
+
+	if (params.sta_flags_set & BIT(NL80211_STA_FLAG_EPP_ROBUST_MGMT) &&
+	    !(params.sta_flags_set & BIT(NL80211_STA_FLAG_MFP))) {
+		GENL_SET_ERR_MSG(info, "EPP robust mgmt requires MFP");
+		return -EINVAL;
+	}
+
 	if (params.sta_flags_mask & BIT(NL80211_STA_FLAG_CIP) &&
 	    params.sta_flags_set & BIT(NL80211_STA_FLAG_CIP)) {
 		if (!cfg80211_cigtk_supported(wdev, info))
@@ -10113,7 +10138,17 @@ static int nl80211_new_station(struct sk_buff *skb, struct genl_info *info)
 		return -EINVAL;
 
 	/* When you run into this, adjust the code below for the new flag */
-	BUILD_BUG_ON(NL80211_STA_FLAG_MAX != 9);
+	BUILD_BUG_ON(NL80211_STA_FLAG_MAX != 10);
+
+	if (params.sta_flags_set & BIT(NL80211_STA_FLAG_EPP_ROBUST_MGMT)) {
+		if (!wiphy_ext_feature_isset(&rdev->wiphy,
+					     NL80211_EXT_FEATURE_EPP_ROBUST_MGMT))
+			return -EINVAL;
+		if (!(params.sta_flags_set & BIT(NL80211_STA_FLAG_MFP))) {
+			GENL_SET_ERR_MSG(info, "EPP robust mgmt requires MFP");
+			return -EINVAL;
+		}
+	}
 
 	switch (wdev->iftype) {
 	case NL80211_IFTYPE_AP:
@@ -10207,6 +10242,9 @@ static int nl80211_new_station(struct sk_buff *skb, struct genl_info *info)
 			return -EINVAL;
 		/* Only TDLS peers can be added */
 		if (!(params.sta_flags_set & BIT(NL80211_STA_FLAG_TDLS_PEER)))
+			return -EINVAL;
+		/* EPP robust mgmt is not supported for TDLS peers */
+		if (params.sta_flags_mask & BIT(NL80211_STA_FLAG_EPP_ROBUST_MGMT))
 			return -EINVAL;
 		/* Can only add if TDLS ... */
 		if (!(rdev->wiphy.flags & WIPHY_FLAG_SUPPORTS_TDLS))
@@ -13914,6 +13952,17 @@ static int nl80211_associate(struct sk_buff *skb, struct genl_info *info)
 					     NL80211_EXT_FEATURE_PROTECTED_TWT))
 			return -EINVAL;
 		req.flags |= ASSOC_REQ_PROTECTED_TWT;
+	}
+
+	if (nla_get_flag(info->attrs[NL80211_ATTR_ASSOC_EPP_ROBUST_MGMT])) {
+		if (!wiphy_ext_feature_isset(&rdev->wiphy,
+					     NL80211_EXT_FEATURE_EPP_ROBUST_MGMT))
+			return -EINVAL;
+		if (!req.use_mfp) {
+			GENL_SET_ERR_MSG(info, "EPP robust mgmt requires MFP");
+			return -EINVAL;
+		}
+		req.flags |= ASSOC_REQ_EPP_ROBUST_MGMT;
 	}
 
 	req.link_id = nl80211_link_id_or_invalid(info->attrs);
