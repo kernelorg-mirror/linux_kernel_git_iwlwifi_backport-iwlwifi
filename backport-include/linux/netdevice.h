@@ -311,4 +311,8 @@ static inline int dev_set_threaded(struct net_device *dev, bool threaded)
 }
 #endif /* < 5.13 */
 
+#ifndef netdev_hw_addr_list_count
+#define netdev_hw_addr_list_count(l) ((l)->count)
+#endif
+
 #endif /* __BACKPORT_NETDEVICE_H */

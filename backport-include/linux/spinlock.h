@@ -48,7 +48,6 @@ DEFINE_LOCK_GUARD_1(spinlock, spinlock_t,
 
 DEFINE_LOCK_GUARD_1_COND(spinlock, _try,
 			 spin_trylock(_T->lock))
-
 #endif /* LINUX_VERSION_IS_LESS(6,5,0) */
 
 #endif /* __BACKPORT_SPINLOCK_H */

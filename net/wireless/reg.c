@@ -42,11 +42,7 @@
 #include <linux/list.h>
 #include <linux/ctype.h>
 #include <linux/nl80211.h>
-#if LINUX_VERSION_IS_GEQ(6,14,0)
 #include <linux/device/faux.h>
-#else
-#include <linux/platform_device.h>
-#endif
 #include <linux/verification.h>
 #include <linux/moduleparam.h>
 #include <linux/firmware.h>
@@ -99,11 +95,7 @@ static struct regulatory_request __rcu *last_request =
 	(void __force __rcu *)&core_request_world;
 
 /* To trigger userspace events and load firmware */
-#if LINUX_VERSION_IS_GEQ(6,14,0)
 static struct faux_device *reg_fdev;
-#else
-static struct platform_device *reg_fdev;
-#endif
 
 /*
  * Central wireless core regulatory domains, we only need two,
@@ -4393,20 +4385,12 @@ static int __init regulatory_init_db(void)
 	 * in that case, don't try to do any further work here as
 	 * it's doomed to lead to crashes.
 	 */
-#if LINUX_VERSION_IS_GEQ(6,14,0)
 	if (!reg_fdev)
-#else
-		if (IS_ERR_OR_NULL(reg_fdev))
-#endif
-			return -EINVAL;
+		return -EINVAL;
 
 	err = load_builtin_regdb_keys();
 	if (err) {
-#if LINUX_VERSION_IS_GEQ(6,14,0)
 		faux_device_destroy(reg_fdev);
-#else
-		platform_device_unregister(reg_fdev);
-#endif
 		return err;
 	}
 
@@ -4414,11 +4398,7 @@ static int __init regulatory_init_db(void)
 	err = regulatory_hint_core(cfg80211_world_regdom->alpha2);
 	if (err) {
 		if (err == -ENOMEM) {
-#if LINUX_VERSION_IS_GEQ(6,14,0)
 			faux_device_destroy(reg_fdev);
-#else
-			platform_device_unregister(reg_fdev);
-#endif
 			return err;
 		}
 		/*
@@ -4447,15 +4427,9 @@ late_initcall(regulatory_init_db);
 
 int __init regulatory_init(void)
 {
-#if LINUX_VERSION_IS_GEQ(6,14,0)
 	reg_fdev = faux_device_create("regulatory", NULL, NULL);
 	if (!reg_fdev)
 		return -ENODEV;
-#else
-	reg_fdev = platform_device_register_simple("regulatory", 0, NULL, 0);
-	if (IS_ERR(reg_fdev))
-		return PTR_ERR(reg_fdev);
-#endif
 
 	rcu_assign_pointer(cfg80211_regdomain, cfg80211_world_regdom);
 
@@ -4485,11 +4459,7 @@ void regulatory_exit(void)
 
 	dev_set_uevent_suppress(&reg_fdev->dev, true);
 
-#if LINUX_VERSION_IS_GEQ(6,14,0)
 	faux_device_destroy(reg_fdev);
-#else
-	platform_device_unregister(reg_fdev);
-#endif
 
 	list_for_each_entry_safe(reg_beacon, btmp, &reg_pending_beacons, list) {
 		list_del(&reg_beacon->list);
