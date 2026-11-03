@@ -4560,7 +4560,7 @@ TRACE_EVENT(cfg80211_nan_channel_evac,
 TRACE_EVENT(cfg80211_rx_st_preparation_response,
 	TP_PROTO(struct net_device *netdev, const u8 *ap_mld_addr,
 		 const u8 *buf, size_t len,
-		 struct cfg80211_bss *links[IEEE80211_MLD_MAX_NUM_LINKS]),
+		 struct cfg80211_bss **links),
 	TP_ARGS(netdev, ap_mld_addr, buf, len, links),
 	TP_STRUCT__entry(
 		NETDEV_ENTRY
@@ -4630,7 +4630,7 @@ TRACE_EVENT(cfg80211_rx_st_execution_response,
 
 DECLARE_EVENT_CLASS(cfg80211_st_evt,
 	TP_PROTO(struct net_device *netdev,
-		 struct cfg80211_bss *links[IEEE80211_MLD_MAX_NUM_LINKS]),
+		 struct cfg80211_bss **links),
 	TP_ARGS(netdev, links),
 	TP_STRUCT__entry(
 		NETDEV_ENTRY
@@ -4703,7 +4703,7 @@ TRACE_EVENT(cfg80211_st_done,
 
 DEFINE_EVENT(cfg80211_st_evt, cfg80211_st_abandoned,
 	TP_PROTO(struct net_device *netdev,
-		 struct cfg80211_bss *links[IEEE80211_MLD_MAX_NUM_LINKS]),
+		 struct cfg80211_bss **links),
 	TP_ARGS(netdev, links)
 );
 #endif /* !__RDEV_OPS_TRACE || TRACE_HEADER_MULTI_READ */
