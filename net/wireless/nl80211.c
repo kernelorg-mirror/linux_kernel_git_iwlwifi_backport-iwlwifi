@@ -13509,6 +13509,13 @@ static int nl80211_authenticate(struct sk_buff *skb, struct genl_info *info)
 			return -EINVAL;
 		req.auth_data = nla_data(info->attrs[NL80211_ATTR_AUTH_DATA]);
 		req.auth_data_len = nla_len(info->attrs[NL80211_ATTR_AUTH_DATA]);
+
+		/* transaction, status and encapsulation length + EAPOL PDU */
+		if (auth_type == NL80211_AUTHTYPE_IEEE8021X &&
+		    (req.auth_data_len < 6 ||
+		     6 + get_unaligned_le16(req.auth_data + 4) >
+		     req.auth_data_len))
+			return -EINVAL;
 	}
 
 	local_state_change = !!info->attrs[NL80211_ATTR_LOCAL_STATE_CHANGE];
