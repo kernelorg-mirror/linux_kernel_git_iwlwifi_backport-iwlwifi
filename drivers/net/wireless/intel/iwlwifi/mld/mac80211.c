@@ -362,7 +362,8 @@ static void iwl_mld_hw_set_nan(struct iwl_mld *mld)
 
 static bool iwl_mld_is_cip_supported(struct iwl_mld *mld)
 {
-	if (CSR_HW_RFID_TYPE(mld->trans->info.hw_rf_id) != IWL_CFG_RF_TYPE_PE)
+	if (CSR_HW_RFID_TYPE(mld->trans->info.hw_rf_id) != IWL_CFG_RF_TYPE_PE &&
+	if (CSR_HW_RFID_TYPE(mld->trans->info.hw_rf_id) != IWL_CFG_RF_TYPE_EG))
 		return false;
 
 #ifdef CPTCFG_IWLWIFI_SUPPORT_DEBUG_OVERRIDES
