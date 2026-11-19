@@ -6048,6 +6048,7 @@ static int mac80211_hwsim_new_radio(struct genl_info *info,
 	wiphy_ext_feature_set(hw->wiphy,
 			      NL80211_EXT_FEATURE_ASSOC_FRAME_ENCRYPTION);
 	wiphy_ext_feature_set(hw->wiphy, NL80211_EXT_FEATURE_UPDATE_BEACON);
+	wiphy_ext_feature_set(hw->wiphy, NL80211_EXT_FEATURE_EPP_ROBUST_MGMT);
 
 	hw->wiphy->interface_modes = param->iftypes;
 
