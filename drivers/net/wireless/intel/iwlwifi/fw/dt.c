@@ -41,6 +41,9 @@ IWL_EXPORT_SYMBOL(iwl_dt_init);
 #define IWL_DT_WCPE_MASK \
 	(IWL_DT_WCPE_USA_EN | IWL_DT_WCPE_CANADA_EN)
 
+/* intel,wbem - 320 MHz enable bits: Japan, South Korea */
+#define IWL_DT_WBEM_MASK		(BIT(0) | BIT(1))
+
 /* SAR layout for "intel,wrds": 4 chains x 12 subbands */
 #define IWL_DT_WRDS_NUM_CHAINS		4
 #define IWL_DT_WRDS_NUM_SUBBANDS	12
@@ -214,16 +217,20 @@ int iwl_dt_get_pwr_limit(struct iwl_fw_runtime *fwrt, u64 *data)
 int iwl_dt_get_wbem(struct iwl_fw_runtime *fwrt, u32 *data)
 {
 	struct device_node *node = dev_of_node(fwrt->dev);
+	u32 val;
 	int ret;
 
 	if (!node)
 		return -ENOENT;
 
-	ret = of_property_read_u32(node, "intel,wbem", data);
+	ret = of_property_read_u32(node, "intel,wbem", &val);
 	if (ret)
 		return ret;
 
-	IWL_DEBUG_RADIO(fwrt, "DT: intel,wbem = 0x%x\n", *data);
+	*data = val & IWL_DT_WBEM_MASK;
+	fwrt->wbem_source = BIOS_SOURCE_DT;
+	fwrt->wbem_revision = 0;
+	IWL_DEBUG_RADIO(fwrt, "DT: intel,wbem = 0x%x\n", val);
 	return 0;
 }
 
