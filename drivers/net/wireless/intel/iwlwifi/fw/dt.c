@@ -60,6 +60,17 @@ int iwl_dt_get_wrds_table(struct iwl_fw_runtime *fwrt)
 	if (!node)
 		return -ENOENT;
 
+	ret = of_property_count_u32_elems(node, "intel,wrds");
+	if (ret < 0)
+		return ret;
+
+	if (ret != IWL_DT_WRDS_MAX_CELLS) {
+		IWL_DEBUG_RADIO(fwrt,
+				"DT: intel,wrds bad length %d (expected %d)\n",
+				ret, IWL_DT_WRDS_MAX_CELLS);
+		return -EINVAL;
+	}
+
 	ret = of_property_read_u32_array(node, "intel,wrds", buf,
 					 IWL_DT_WRDS_MAX_CELLS);
 	if (ret) {
@@ -76,23 +87,22 @@ int iwl_dt_get_wrds_table(struct iwl_fw_runtime *fwrt)
 	BUILD_BUG_ON(IWL_DT_WRDS_NUM_CHAINS > BIOS_SAR_MAX_CHAINS_PER_PROFILE);
 	BUILD_BUG_ON(IWL_DT_WRDS_NUM_SUBBANDS > BIOS_SAR_MAX_SUB_BANDS_NUM);
 
-	/* buf[1..]: chains[0..N-1] x subbands[0..M-1] in row-major order */
-	for (int i = 0; i < IWL_DT_WRDS_NUM_CHAINS; i++) {
-		for (int j = 0; j < IWL_DT_WRDS_NUM_SUBBANDS; j++) {
-			u32 val = buf[1 + i * IWL_DT_WRDS_NUM_SUBBANDS + j];
-
-			if (val > U8_MAX) {
-				IWL_DEBUG_RADIO(fwrt,
-						"DT: intel,wrds OOB [%u][%u]=%u\n",
-						i, j, val);
-				return -EINVAL;
-			}
-			fwrt->sar_profiles[0].chains[i].subbands[j] = (u8)val;
+	/* validate everything before touching the profile */
+	for (int i = 1; i < IWL_DT_WRDS_MAX_CELLS; i++) {
+		if (buf[i] > U8_MAX) {
+			IWL_DEBUG_RADIO(fwrt, "DT: intel,wrds OOB [%d]=%u\n",
+					i - 1, buf[i]);
+			return -EINVAL;
 		}
 	}
 
-	if (buf[0] & IWL_SAR_ENABLE_MSK)
-		fwrt->sar_profiles[0].enabled = true;
+	/* buf[1..]: chains[0..N-1] x subbands[0..M-1] in row-major order */
+	for (int i = 0; i < IWL_DT_WRDS_NUM_CHAINS; i++)
+		for (int j = 0; j < IWL_DT_WRDS_NUM_SUBBANDS; j++)
+			fwrt->sar_profiles[0].chains[i].subbands[j] =
+				buf[1 + i * IWL_DT_WRDS_NUM_SUBBANDS + j];
+
+	fwrt->sar_profiles[0].enabled = buf[0] & IWL_SAR_ENABLE_MSK;
 
 	return 0;
 }
