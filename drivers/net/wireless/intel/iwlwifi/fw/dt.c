@@ -129,6 +129,7 @@ int iwl_dt_get_dsm(struct iwl_fw_runtime *fwrt, enum iwl_dsm_funcs func,
 		   u32 *value)
 {
 	struct device_node *node = dev_of_node(fwrt->dev);
+	const char *prop;
 	const char *str;
 	int ret;
 
@@ -137,58 +138,49 @@ int iwl_dt_get_dsm(struct iwl_fw_runtime *fwrt, enum iwl_dsm_funcs func,
 
 	switch (func) {
 	case DSM_FUNC_DISABLE_SRD:
-		ret = of_property_read_string(node, "intel,srd", &str);
-		if (!ret) {
-			if (!strcmp(str, "active-scan"))
-				*value = 0;
-			else if (!strcmp(str, "passive-scan"))
-				*value = 1;
-			else if (!strcmp(str, "disabled"))
-				*value = 2;
-			else
-				ret = -EINVAL;
-		}
-		IWL_DEBUG_RADIO(fwrt, "DT: intel,srd = %u (%d)\n", *value, ret);
+		prop = "intel,srd";
+		ret = of_property_read_string(node, prop, &str);
+		if (ret)
+			break;
+		if (!strcmp(str, "active-scan"))
+			*value = 0;
+		else if (!strcmp(str, "passive-scan"))
+			*value = 1;
+		else if (!strcmp(str, "disabled"))
+			*value = 2;
+		else
+			ret = -EINVAL;
 		break;
 	case DSM_FUNC_ENABLE_6E:
-		ret = of_property_read_u32(node, "intel,6e-uhb", value);
-		IWL_DEBUG_RADIO(fwrt, "DT: intel,6e-uhb = 0x%x (%d)\n",
-				*value, ret);
+		prop = "intel,6e-uhb";
+		ret = of_property_read_u32(node, prop, value);
 		break;
 	case DSM_FUNC_REGULATORY_CONFIG:
-		ret = of_property_read_u32(node,
-					   "intel,regulatory-special",
-					   value);
-		IWL_DEBUG_RADIO(fwrt,
-				"DT: intel,regulatory-special = 0x%x (%d)\n",
-				*value, ret);
+		prop = "intel,regulatory-special";
+		ret = of_property_read_u32(node, prop, value);
 		break;
 	case DSM_FUNC_ACTIVATE_CHANNEL:
-		ret = of_property_read_u32(node, "intel,activate-channel",
-					   value);
-		IWL_DEBUG_RADIO(fwrt,
-				"DT: intel,activate-channel = 0x%x (%d)\n",
-				*value, ret);
+		prop = "intel,activate-channel";
+		ret = of_property_read_u32(node, prop, value);
 		break;
 	case DSM_FUNC_FORCE_DISABLE_CHANNELS:
-		ret = of_property_read_u32(node,
-					   "intel,force-disable-channels",
-					   value);
-		IWL_DEBUG_RADIO(fwrt,
-				"DT: intel,force-disable-channels = 0x%x (%d)\n",
-				*value, ret);
+		prop = "intel,force-disable-channels";
+		ret = of_property_read_u32(node, prop, value);
 		break;
 	case DSM_FUNC_ENABLE_11BE:
-		ret = of_property_read_u32(node, "intel,11be", value);
-		IWL_DEBUG_RADIO(fwrt, "DT: intel,11be = 0x%x (%d)\n",
-				*value, ret);
+		prop = "intel,11be";
+		ret = of_property_read_u32(node, prop, value);
 		break;
 	default:
 		return -EOPNOTSUPP;
 	}
 
-	if (ret)
+	if (ret) {
+		IWL_DEBUG_RADIO(fwrt, "DT: %s read failed (%d)\n", prop, ret);
 		return ret;
+	}
+
+	IWL_DEBUG_RADIO(fwrt, "DT: %s = 0x%x\n", prop, *value);
 
 	fwrt->dsm_source = BIOS_SOURCE_DT;
 	fwrt->dsm_revision = 0;
